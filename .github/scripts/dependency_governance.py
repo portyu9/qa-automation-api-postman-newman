@@ -669,12 +669,83 @@ def validate_npm_semantic_change(
             reasons.append(f"{dep} has non-autonomous version change {risk}")
         changes.append({"dependency": dep, "from": old_spec, "to": new_spec, "risk": risk})
 
+    if not changes:
+        # An attested Dependabot security update may repair an indirect
+        # dependency without modifying package.json. Prove every changed
+        # lock record against signed metadata; never trust PR titles.
+        if base_package != head_package:
+            reasons.append("lockfile-only security update modifies package.json")
+        before_envelope = {k: v for k, v in base_lock.items() if k != "packages"}
+        after_envelope = {k: v for k, v in head_lock.items() if k != "packages"}
+        if before_envelope != after_envelope or before_root != after_root:
+            reasons.append("lockfile-only security update modifies root or lockfile metadata")
+        if not metadata or any(
+            item.get("dependencyType") != "indirect"
+            or item.get("updateType") not in {
+                "security-update:semver-patch", "security-update:semver-minor"
+            }
+            for item in metadata
+        ):
+            reasons.append("lockfile-only update requires signed indirect security metadata")
+
+        package_paths = sorted(set(before_packages) | set(after_packages))
+        changed_paths = [
+            package_path for package_path in package_paths
+            if package_path and before_packages.get(package_path) != after_packages.get(package_path)
+        ]
+        if not changed_paths:
+            reasons.append("lockfile-only update has no package records changed")
+        evidence_by_name = {item.get("name", ""): item for item in metadata}
+        for package_path in changed_paths:
+            match = re.search(r"(?:^|/)node_modules/((?:@[^/]+/)?[^/]+)$", package_path)
+            dep = match.group(1) if match else ""
+            previous = before_packages.get(package_path)
+            current = after_packages.get(package_path)
+            item = evidence_by_name.get(dep, {})
+            if not dep or not isinstance(previous, dict) or not isinstance(current, dict) or not item:
+                reasons.append(f"unsigned, added or removed indirect package: {package_path}")
+                continue
+
+            risk = compare_versions(
+                str(previous.get("version", "")), str(current.get("version", ""))
+            )
+            if risk not in {"patch", "minor"} or item.get("version") != current.get("version"):
+                reasons.append(f"{dep} indirect upgrade lacks signed patch/minor version proof")
+            if item.get("updateType") != f"security-update:semver-{risk}":
+                reasons.append(f"{dep} indirect metadata update type disagrees with exact version")
+            tar_name = dep.split("/")[-1]
+            expected_tarball = (
+                f"https://registry.npmjs.org/{dep}/-/{tar_name}-{current.get('version', '')}.tgz"
+            )
+            if current.get("resolved") != expected_tarball:
+                reasons.append(f"{dep} indirect tarball lacks canonical npm registry provenance")
+            integrity = current.get("integrity", "")
+            if not isinstance(integrity, str) or not re.fullmatch(
+                r"sha512-[A-Za-z0-9+/]{86}==", integrity
+            ):
+                reasons.append(f"{dep} indirect package lacks strong SHA-512 integrity")
+            identity_fields = {"version", "resolved", "integrity"}
+            old_fixed = {k: v for k, v in previous.items() if k not in identity_fields}
+            new_fixed = {k: v for k, v in current.items() if k not in identity_fields}
+            if old_fixed != new_fixed:
+                reasons.append(f"{dep} indirect update mutates dependencies or lifecycle metadata")
+            changes.append({
+                "dependency": dep, "from": previous.get("version", ""),
+                "to": current.get("version", ""), "risk": risk, "indirect": True,
+            })
+
     signed = {item.get("name", ""): item for item in metadata}
     if len(signed) != len(metadata) or set(signed) != {item["dependency"] for item in changes}:
         reasons.append("signed Dependabot metadata does not exactly match direct version changes")
     for change in changes:
         dep = change["dependency"]
         signed_item = signed.get(dep, {})
+        if change.get("indirect"):
+            if signed_item.get("dependencyType") != "indirect":
+                reasons.append(f"{dep} must be signed as an indirect security dependency")
+            if signed_item.get("updateType") != f"security-update:semver-{change['risk']}":
+                reasons.append(f"{dep} indirect update is not a signed compatible security fix")
+            continue
         expected_type = "direct:development" if new_specs[dep][0] == "devDependencies" else "direct:production"
         if signed_item.get("dependencyType") != expected_type:
             reasons.append(f"{dep} signed dependency type differs from manifest section")
