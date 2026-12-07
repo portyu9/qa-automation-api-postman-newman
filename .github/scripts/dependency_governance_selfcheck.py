@@ -1034,5 +1034,26 @@ class GovernanceGetRetryTests(unittest.TestCase):
             sleep.assert_not_called()
 
 
+
+class ProtectedGovernanceRefTests(unittest.TestCase):
+    def test_manual_and_automated_privileged_wakes_require_current_main(self) -> None:
+        workflow = (Path(__file__).resolve().parents[1] / "workflows" / "dependency-governance.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertEqual(
+            workflow.split("\n  govern:\n", 1)[1].split("    runs-on:", 1)[0].strip(),
+            "\n".join(
+                (
+                    "name: govern-dependabot",
+                    "    if: >-",
+                    "      github.event_name != 'pull_request' &&",
+                    "      github.ref == 'refs/heads/main' &&",
+                    "      github.event.repository.default_branch == 'main'",
+                )
+            ),
+        )
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
