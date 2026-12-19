@@ -15,11 +15,12 @@ function validateManifestAndLock(manifest, lock, vendorManifest) {
   assert.equal(lock.lockfileVersion, 3, 'immutable npm v3 lockfile required');
   assert.equal(lock.packages?.['']?.devDependencies?.['node-forge'], LOCAL_SPEC, 'lock root must bind the local replacement');
   assert.deepEqual(lock.packages?.['node_modules/node-forge'], { resolved: LOCAL_PATH, link: true }, 'registry node-forge must never be installed');
-  assert.deepEqual(lock.packages?.[LOCAL_PATH], { name: '@portyu9/asap-disabled', version: INERT_VERSION, dev: true }, 'the only allowed replacement is the inert reviewed package');
+  assert.deepEqual(lock.packages?.[LOCAL_PATH], { name: '@portyu9/asap-disabled', version: INERT_VERSION, dev: true, engines: { node: '>=22' } }, 'the only allowed replacement is the inert reviewed package');
   assert.equal(vendorManifest.name, '@portyu9/asap-disabled');
   assert.equal(vendorManifest.version, INERT_VERSION);
   assert.equal(vendorManifest.private, true);
   assert.equal(vendorManifest.main, 'index.js');
+  assert.deepEqual(vendorManifest.engines, { node: '>=22' }, 'inert vendor runtime contract must match its exact lock metadata');
   assert.equal(vendorManifest.dependencies, undefined, 'no transitive packages allowed');
   assert.equal(vendorManifest.optionalDependencies, undefined, 'no optional packages allowed');
   assert.equal(vendorManifest.peerDependencies, undefined, 'no peer packages allowed');

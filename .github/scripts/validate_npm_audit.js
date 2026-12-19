@@ -11,6 +11,49 @@ function isGatedSeverity(value) {
   return value === 'high' || value === 'critical';
 }
 
+
+const SEVERITIES = ['info', 'low', 'moderate', 'high', 'critical'];
+
+function validateAuditEnvelope(audit, auditStatus) {
+  const object = value => value && typeof value === 'object' && !Array.isArray(value);
+  if (!object(audit) || audit.auditReportVersion !== 2 || Object.hasOwn(audit, 'error') ||
+      !object(audit.metadata?.vulnerabilities) || !object(audit.metadata?.dependencies) ||
+      !object(audit.vulnerabilities)) {
+    throw new Error('npm audit requires successful, complete v2 vulnerability/dependency metadata');
+  }
+  if (![0, 1].includes(auditStatus)) {
+    throw new Error('npm audit command failed operationally with exit status ' + auditStatus);
+  }
+  const dependencies = audit.metadata.dependencies;
+  if (!Number.isSafeInteger(dependencies.total) || dependencies.total < 10 ||
+      !Number.isSafeInteger(dependencies.dev) || dependencies.dev < 10 ||
+      dependencies.dev > dependencies.total) {
+    throw new Error('npm audit dependency graph is incomplete or inconsistent');
+  }
+  const counts = audit.metadata.vulnerabilities;
+  for (const severity of [...SEVERITIES, 'total']) {
+    if (!Number.isSafeInteger(counts[severity]) || counts[severity] < 0) {
+      throw new Error('npm audit has a missing or invalid severity count: ' + severity);
+    }
+  }
+  const observed = Object.fromEntries(SEVERITIES.map(severity => [severity, 0]));
+  for (const vulnerability of Object.values(audit.vulnerabilities)) {
+    if (!object(vulnerability) || !SEVERITIES.includes(vulnerability.severity) ||
+        !Array.isArray(vulnerability.via)) {
+      throw new Error('npm audit vulnerability inventory has malformed or unknown severity');
+    }
+    observed[vulnerability.severity] += 1;
+  }
+  const total = SEVERITIES.reduce((sum, severity) => sum + counts[severity], 0);
+  if (!Number.isSafeInteger(total) || total !== counts.total ||
+      SEVERITIES.some(severity => observed[severity] !== counts[severity])) {
+    throw new Error('npm audit counters disagree with the complete vulnerability inventory');
+  }
+  if (total === 0 && auditStatus !== 0) {
+    throw new Error('npm audit empty inventory contradicts its failure exit status');
+  }
+}
+
 function advisoryId(entry) {
   if (!entry || typeof entry.url !== 'string') return null;
   const match = entry.url.match(/\/advisories\/(GHSA-[A-Za-z0-9-]+)$/);
@@ -27,7 +70,7 @@ function collectGatedLeaves(vulnerabilities, name, stack = new Set()) {
   for (const via of vuln.via) {
     if (typeof via === 'string') {
       leaves.push(...collectGatedLeaves(vulnerabilities, via, nextStack));
-    } else if (via && typeof via === 'object' && isGatedSeverity(via.severity)) {
+    } else if (via && typeof via === 'object' && SEVERITIES.includes(via.severity)) {
       leaves.push(via);
     }
   }
@@ -137,22 +180,8 @@ function validateExceptionScope(exception, root, now) {
 }
 
 function validateAuditPolicy({ audit, config, root, now = new Date(), auditStatus = 1 }) {
-  if (
-    !audit ||
-    audit.auditReportVersion !== 2 ||
-    !audit.metadata?.vulnerabilities ||
-    !audit.metadata?.dependencies ||
-    !audit.vulnerabilities
-  ) {
-    throw new Error('npm audit JSON is missing required v2 vulnerability/dependency metadata');
-  }
-  if (![0, 1].includes(auditStatus)) {
-    throw new Error(`npm audit command failed operationally with exit status ${auditStatus}`);
-  }
+  validateAuditEnvelope(audit, auditStatus);
   const dependencies = audit.metadata.dependencies;
-  if (!Number.isInteger(dependencies.total) || dependencies.total < 10) {
-    throw new Error(`npm audit dependency graph is unexpectedly small: ${dependencies.total}`);
-  }
   if (config.schemaVersion !== 1 || !Array.isArray(config.exceptions)) {
     throw new Error('npm audit exception policy must contain schemaVersion=1 and an exceptions array');
   }
@@ -174,7 +203,6 @@ function validateAuditPolicy({ audit, config, root, now = new Date(), auditStatu
   const affectedNodes = [];
   const residual = [];
   for (const [name, vulnerability] of Object.entries(audit.vulnerabilities)) {
-    if (!isGatedSeverity(vulnerability.severity)) continue;
     const leaves = collectGatedLeaves(audit.vulnerabilities, name);
     if (leaves.length === 0) {
       residual.push(`${name}: gated severity cannot be attributed to a root advisory`);
@@ -205,14 +233,15 @@ function validateAuditPolicy({ audit, config, root, now = new Date(), auditStatu
   }
   if (residual.length > 0) {
     throw new Error(
-      `unwaived HIGH/CRITICAL npm advisories remain:\n- ${[...new Set(residual)].join('\n- ')}`
+      `unwaived HIGH/CRITICAL or lower-severity npm advisories remain:\n- ${[...new Set(residual)].join('\n- ')}`
     );
   }
 
   return {
     dependencies: dependencies.total,
-    rawHigh: audit.metadata.vulnerabilities.high ?? 0,
-    rawCritical: audit.metadata.vulnerabilities.critical ?? 0,
+    rawCounts: { ...audit.metadata.vulnerabilities },
+    rawHigh: audit.metadata.vulnerabilities.high,
+    rawCritical: audit.metadata.vulnerabilities.critical,
     waivedRootAdvisories: used.size,
     waivedAffectedNodes: [...new Set(affectedNodes)].sort(),
     exceptions: [...used].map((key) => exceptionsByKey.get(key)),
@@ -248,11 +277,12 @@ function main() {
     '### npm advisory gate',
     '',
     `- Audited dependency graph: \`${result.dependencies}\` packages`,
+    `- Raw advisory counts: \`${JSON.stringify(result.rawCounts)}\``,
     `- Raw HIGH package nodes: \`${result.rawHigh}\``,
     `- Raw CRITICAL package nodes: \`${result.rawCritical}\``,
     `- Temporarily excepted root advisories: \`${result.waivedRootAdvisories}\``,
     `- Affected package nodes attributable only to approved exceptions: \`${result.waivedAffectedNodes.length}\``,
-    '- Residual unwaived HIGH/CRITICAL advisories: `0`',
+    '- Residual unwaived advisories at every severity: `0`',
   ];
   for (const exception of result.exceptions) {
     lines.push(

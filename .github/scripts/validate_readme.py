@@ -89,7 +89,7 @@ def validate_security_configuration(errors: list[str]) -> None:
     if not re.search(r"(?m)^pkg:\s*$", config_text) or not re.search(r"(?m)^\s{2}include-dev-deps:\s*true\s*$", config_text):
         fail("trivy.yaml must enable pkg.include-dev-deps", errors)
     security = (ROOT / ".github" / "workflows" / "security.yml").read_text(encoding="utf-8")
-    for required in ("trivy-config: trivy.yaml", "list-all-pkgs: true", "npm audit --audit-level=high --json"):
+    for required in ("trivy-config: trivy.yaml", "list-all-pkgs: true", "npm audit --audit-level=low --json", "node --test .github/scripts/test_npm_audit_all_severities.js"):
         if required not in security: fail(f"security workflow is missing required dependency evidence contract: {required}", errors)
 
 def validate_external_target_docs(text: str, errors: list[str]) -> None:

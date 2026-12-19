@@ -9,8 +9,9 @@
   "scripts": {
     "test": "node -r ./scripts/faker-compat-register.js scripts/run-newman.js",
     "test:smoke": "NEWMAN_FOLDER='Posts - read' node -r ./scripts/faker-compat-register.js scripts/run-newman.js",
-    "validate": "node scripts/validate-assets.js && node scripts/validate-assets.selftest.js && node scripts/faker-compat.selftest.js && node scripts/runtime.selftest.js && node scripts/local-api.selftest.js && node scripts/execution-ledger.selftest.js && node --check scripts/validate-evidence.js",
-    "evidence:check": "node scripts/validate-evidence.js"
+    "validate": "node scripts/validate-assets.js && node scripts/validate-assets.selftest.js && node scripts/faker-compat.selftest.js && node scripts/runtime.selftest.js && node scripts/local-api.selftest.js && node scripts/execution-ledger.selftest.js && node --check scripts/validate-evidence.js && npm run test:dependencies",
+    "evidence:check": "node scripts/validate-evidence.js",
+    "test:dependencies": "node --test scripts/dependency-consumers.test.js && node .github/scripts/test_npm_audit_validator.js && node --test .github/scripts/test_npm_audit_all_severities.js"
   },
   "license": "MIT",
   "devDependencies": {
@@ -23,7 +24,13 @@
     "handlebars": "4.7.10",
     "lodash": "4.18.1",
     "node-forge": "$node-forge",
-    "underscore": "1.13.8"
+    "underscore": "1.13.8",
+    "csv-parse": "7.0.2",
+    "ip-address": "10.7.4",
+    "jose": "6.3.1",
+    "qs": "6.16.1",
+    "semver": "7.8.6",
+    "uuid": "11.1.1"
   },
   "packageManager": "npm@11.19.1"
 }
