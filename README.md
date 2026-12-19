@@ -168,3 +168,5 @@ The deeper workflow and operational detail lives in `/docs`; the main README int
 ## Design principle
 
 A strong Newman framework makes the failing boundary obvious: **asset/format compatibility, variable scope, runtime validation, target authorization, target preflight, local protocol/state fixture, collection assertion, request-evidence lifecycle, or explicit deployed environment**.
+
+Patched transitive consumers, CSV compatibility, and all-severity advisory evidence are documented in [Dependency security and compatibility](docs/DEPENDENCY_SECURITY.md).
