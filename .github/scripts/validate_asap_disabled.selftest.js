@@ -25,5 +25,8 @@ rejects((_p, l) => { l.packages['vendor/node-forge-disabled'].version = '1.4.0';
 rejects((_p, _l, v) => { v.name = 'node-forge'; }, new RegExp('@portyu9/asap-disabled'));
 rejects((_p, _l, v) => { v.scripts = { postinstall: 'node download.js' }; }, /lifecycle scripts/);
 rejects((_p, _l, v) => { v.dependencies = { 'node-forge': '1.4.0' }; }, /transitive packages/);
+rejects((_p, l) => { delete l.packages['vendor/node-forge-disabled'].engines; }, /inert reviewed/);
+rejects((_p, l) => { l.packages['vendor/node-forge-disabled'].engines.node = '>=16'; }, /inert reviewed/);
+rejects((_p, _l, v) => { v.engines.node = '>=16'; }, /runtime contract/);
 if (fs.existsSync(path.join(root, 'node_modules/node-forge'))) verifyInstalled(root);
 console.log('ASAP-disabled dependency isolation negative/positive tests: ok');

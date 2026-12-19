@@ -81,14 +81,7 @@ function fixture() {
       'postman-collection': {
         name: 'postman-collection',
         severity: 'high',
-        via: [
-          '@faker-js/faker',
-          {
-            name: 'uuid',
-            severity: 'moderate',
-            url: 'https://github.com/advisories/GHSA-moderate',
-          },
-        ],
+        via: ['@faker-js/faker'],
       },
       'postman-runtime': {
         name: 'postman-runtime',
@@ -105,10 +98,10 @@ function fixture() {
       vulnerabilities: {
         info: 0,
         low: 0,
-        moderate: 1,
+        moderate: 0,
         high: 4,
         critical: 0,
-        total: 5,
+        total: 4,
       },
       dependencies: {
         prod: 0,
@@ -262,6 +255,8 @@ function expectFailure(fn, pattern) {
 
 {
   const { root, config, audit } = fixture();
+  audit.metadata.vulnerabilities.high += 1;
+  audit.metadata.vulnerabilities.total += 1;
   audit.vulnerabilities.evil = {
     name: 'evil',
     severity: 'high',
@@ -475,4 +470,17 @@ function expectFailure(fn, pattern) {
   }), /expected postman-runtime@7\.39\.1/);
 }
 
-console.log('npm audit exception validator self-test: ok');
+
+{
+  // A scoped HIGH exception must never also waive a lower-severity advisory.
+  const { root, config, audit } = fixture();
+  audit.vulnerabilities['postman-collection'].via.push({
+    name: 'uuid', severity: 'moderate',
+    url: 'https://github.com/advisories/GHSA-unwaived-moderate',
+  });
+  expectFailure(() => validateAuditPolicy({
+    audit, config, root, now: new Date('2026-09-02T12:00:00Z'), auditStatus: 1,
+  }), /unwaived HIGH\/CRITICAL or lower-severity/);
+}
+
+console.log('npm audit exception and lower-severity isolation self-test: ok');

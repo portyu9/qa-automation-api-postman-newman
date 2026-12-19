@@ -65,7 +65,11 @@
     ".github/scripts/validate_asap_disabled.js",
     ".github/scripts/validate_asap_disabled.selftest.js",
     "vendor/node-forge-disabled/package.json",
-    "vendor/node-forge-disabled/index.js"
+    "vendor/node-forge-disabled/index.js",
+    "scripts/csv-compat.js",
+    "scripts/faker-compat-register.js",
+    "scripts/dependency-consumers.test.js",
+    ".github/scripts/test_npm_audit_all_severities.js"
   ],
   "ecosystems": {
     "npm": {

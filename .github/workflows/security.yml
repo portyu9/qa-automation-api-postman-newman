@@ -91,14 +91,16 @@ jobs:
           node .github/scripts/validate_asap_disabled.js
           node .github/scripts/validate_asap_disabled.selftest.js
       - name: Test governed npm advisory policy
-        run: node .github/scripts/test_npm_audit_validator.js
-      - name: Audit HIGH and CRITICAL npm advisories with governed exceptions
+        run: |
+          node .github/scripts/test_npm_audit_validator.js
+          node --test .github/scripts/test_npm_audit_all_severities.js
+      - name: Audit every npm advisory severity with governed exception isolation
         shell: bash
         run: |
           set -uo pipefail
           mkdir -p reports/security
           set +e
-          npm audit --audit-level=high --json > reports/security/npm-audit.json
+          npm audit --audit-level=low --json > reports/security/npm-audit.json
           audit_status=$?
           set -e
           node .github/scripts/validate_npm_audit.js \
