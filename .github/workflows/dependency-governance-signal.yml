@@ -1,0 +1,20 @@
+name: dependency-governance-signal
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled]
+
+# Notification only: no credentials, checkout, artifacts, or PR code.
+permissions: {}
+
+concurrency:
+  group: dependency-governance-signal-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  signal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Notify trusted default-branch reconciler
+        run: echo 'Pull-request state changed; trusted governance must independently revalidate the live proposal.'
