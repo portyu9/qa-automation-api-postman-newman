@@ -69,7 +69,9 @@
     "scripts/csv-compat.js",
     "scripts/faker-compat-register.js",
     "scripts/dependency-consumers.test.js",
-    ".github/scripts/test_npm_audit_all_severities.js"
+    ".github/scripts/test_npm_audit_all_severities.js",
+    ".github/workflows/dependency-governance-signal.yml",
+    ".github/scripts/dependency_governance_signal_selfcheck.py"
   ],
   "ecosystems": {
     "npm": {

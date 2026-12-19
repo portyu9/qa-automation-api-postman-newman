@@ -944,7 +944,10 @@ class DependencyGovernanceTests(unittest.TestCase):
             ROOT / ".github" / "workflows" / "dependency-governance.yml"
         ).read_text(encoding="utf-8")
         self.assertIn("push:", workflow)
-        self.assertIn("pull_request_target:", workflow)
+        self.assertNotRegex(workflow, r"(?m)^\s*pull_request_target:")
+        self.assertRegex(workflow, r"(?m)^  pull_request:\s*$")
+        self.assertRegex(workflow, r"(?m)^  push:\s*$")
+        self.assertRegex(workflow, r"(?m)^  workflow_dispatch:\s*$")
         self.assertIn("workflow_run:", workflow)
         self.assertIn("schedule:", workflow)
         self.assertIn("ref: ${{ github.event.repository.default_branch }}", workflow)
