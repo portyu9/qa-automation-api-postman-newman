@@ -190,7 +190,8 @@ Security and documentation workflows remain independent failure domains. CodeQL 
 
 Dependabot maintains **npm** and **GitHub Actions**.
 
-- updates run weekly Monday at 09:00 America/New_York;
+- npm retains its configured daily schedule; GitHub Actions checks every calendar day at 09:00 America/New_York;
+- ordinary Actions retain three-day stabilization; only `github/codeql-action/*` bypasses that cooldown;
 - routine minor/patch updates are grouped to reduce review noise;
 - major Newman/Node ecosystem upgrades remain standalone;
 - GitHub Actions are treated as executable dependencies;
@@ -245,3 +246,11 @@ A strong Newman framework makes the failing boundary obvious: asset/format compa
 `postman-runtime@7.39.1` requires `node-forge` solely in the ASAP signer (`lib/authorizer/asap.js`). The framework's governed collections do **not** support ASAP authentication; they forbid ASAP-bearing execution assets. Because upstream `node-forge@1.4.0` has an unpatched RSA signature-verification flaw (GHSA-86w9-cpqp-85rv), this repository deliberately **removes that upstream code** from the dependency graph. It replaces the module with a minimal local `vendor/node-forge-disabled` module, whose signing/conversion functions throw `ERR_ASAP_AUTH_DISABLED`. This is **not** a patched upstream node-forge and must never be used as a generic cryptography library.
 
 `package.json` binds a direct local dependency and all transitive `node-forge` resolutions to the same reviewed module. `.github/scripts/validate_asap_disabled.js` verifies the root manifest, lockfile, nested graph, local realpath, and fail-closed API. Both Node runtime CI lanes, npm audit, and Trivy guard the replacement. The npm advisory policy contains no active exception; advisories at every severity remain blocking. The report must also have complete, consistent counters and a matching finding inventory. [Dependency security and compatibility](DEPENDENCY_SECURITY.md) describes the patched consumer tests and the scoped CSV adapter. Any new ASAP requirement must be reviewed and implemented using an actually maintained cryptographic library, not by re-enabling `node-forge`.
+
+## Scanner currency and queued governance
+
+The CodeQL initializer and analyzer share one reviewed immutable revision with a patched default CLI. The protected scanner-policy guard runs in required security preparation and read-only governance tests. It rejects hidden or duplicate policy mappings, disabled or redirected discovery, broad cooldown exemptions, weekday-only schedules, mutable or mismatched scanner references, and versions below the reviewed safety floor. Future immutable releases still require independent qualification.
+
+The trusted governance mutex keeps its existing identity and noncanceling execution. Native `queue: max` retains up to 100 pending runs without expanding merge authority. Exact-current-main checks, canonical successful PR-event authentication, signed-source semantics, distinct owner approval, and post-merge evidence remain mandatory. The six-event zero-permission PR notification bridge is unchanged.
+
+Newman dependencies, lockfiles, the inert unsupported-ASAP replacement, patched consumer compatibility, all-severity audit policy, target authorization, and evidence sanitization are unchanged. Native Dependency Review access remains a separate administrative requirement; successful independent scans do not restore an unavailable comparison endpoint.
